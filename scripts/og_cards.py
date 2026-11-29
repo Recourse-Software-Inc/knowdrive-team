@@ -3,6 +3,7 @@
 
   staff/og/<id>.png         1200x627, the link preview (og:image) for /verify/<id>/
   staff/og/<id>-square.png  1200x1200, for a LinkedIn post or the certification's Media
+  staff/og/program.png      1200x627, the link preview for /architect/
 
 The site build copies the first into docs/ and names it in the page's meta
 tags. Run this after adding or changing a credential, then run the build.
@@ -109,6 +110,16 @@ def render(p, c, square):
     css = SQUARE if square else WIDE
     return f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{css}</style></head><body><div class="card"><div class="grid"></div><div class="bar"></div>{body}</div></body></html>'
 
+def program_card():
+    body = (f'<div class="wrap"><div class="left"><div class="brand"><img src="{LOGO}" alt=""><div><b>KnowDrive</b><span>Recourse Software Inc.</span></div></div>'
+            '<p class="kind"><i></i>Certification program</p>'
+            '<h1 class="title">Become a Certified <em>KnowDrive</em> Architect</h1>'
+            '<p class="org" style="margin-top:20px;font-weight:600;font-size:22px;line-height:1.45;max-width:640px">Three live sessions, hands-on labs and a capstone on your own content. Finish with a credential anyone can verify.</p>'
+            '<div class="meta"><div>Live sessions<b>3 × 3 hours</b></div><div>Office hours<b>30 days</b></div><div>Credential<b>Verifiable</b></div></div></div>'
+            '<div class="right"><div class="seal medal"><span class="kd">KD</span><span class="tag">Certified Architect</span></div></div></div>')
+    css = WIDE + '.medal{background:radial-gradient(circle at 35% 30%,#2C2C3C,#0C0C14 72%)}.medal .kd{font-weight:800;font-size:96px;letter-spacing:-.05em;color:#B9AFFA}'
+    return f'<!DOCTYPE html><html><head><meta charset="utf-8"><style>{css}</style></head><body><div class="card"><div class="grid"></div><div class="bar"></div>{body}</div></body></html>'
+
 async def main(chrome):
     OUT.mkdir(exist_ok=True)
     people = [json.loads(f.read_text()) for f in sorted(STAFF.glob('*.json'))]
@@ -125,6 +136,12 @@ async def main(chrome):
                     path = OUT / f"{c['id'].lower()}{suffix}.png"
                     await page.screenshot(path=str(path))
                     print(f'wrote {path.relative_to(ROOT)}')
+        await page.set_viewport_size({'width': 1200, 'height': 627})
+        await page.set_content(program_card())
+        await page.evaluate('document.fonts.ready')
+        await page.wait_for_timeout(150)
+        await page.screenshot(path=str(OUT / 'program.png'))
+        print('wrote staff/og/program.png')
         await browser.close()
 
 if __name__ == '__main__':

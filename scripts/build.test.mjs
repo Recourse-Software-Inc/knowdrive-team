@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { qrEncode, qrSvgPath, qrPng, formatInfo, rsRemainder, dataCodewords } from './qr.mjs'
-import { loadStaff, outputs, vcard, cardPage, meetPage, verifyPage, verifyUrl, linkedinAdd, urls, books, embeds, DOMAIN } from './build.mjs'
+import { loadStaff, outputs, vcard, cardPage, meetPage, verifyPage, verifyUrl, linkedinAdd, urls, books, embeds, programPage, PROGRAM, DOMAIN } from './build.mjs'
 
 // --- QR encoder: vectors from ISO/IEC 18004 ----------------------------------
 test('qr: format information matches the spec example (level M, mask 5)', () => {
@@ -78,7 +78,7 @@ test('site: every local link and asset a page references is in the build', () =>
     if (!file.endsWith('.html')) continue
     const dir = file.split('/').slice(0, -1)
     for (const [, ref] of String(content).matchAll(/(?:href|src)="([^"]+)"/g)) {
-      if (/^(https?:|mailto:|tel:)/.test(ref)) continue
+      if (/^(https?:|mailto:|tel:|#)/.test(ref)) continue
       const parts = [...dir]
       for (const seg of ref.split('/')) {
         if (seg === '..') parts.pop()
@@ -188,4 +188,27 @@ test('site: every credential has a verify page, linked from the card and from Li
       }
     }
   }
+})
+
+// Every page ends with the way into the program, and the program page shows
+// upcoming cohorts when there are any and a notify-me state when there are none.
+test('program: every page links to /architect/, which plays the welcome video', () => {
+  const out = outputs(staff)
+  for (const [file, html] of Object.entries(out)) {
+    if (!file.endsWith('.html') || file.startsWith('architect/')) continue
+    assert.ok(String(html).includes('class="kds-become"'), `${file} has the program link`)
+  }
+  const page = String(out['architect/index.html'])
+  assert.ok(page.includes(`data-id="${PROGRAM.video.id}"`))
+  assert.ok(page.includes(`https://www.youtube.com/watch?v=${PROGRAM.video.id}`))
+})
+
+test('program: cohorts render as upcoming, or as an empty state', () => {
+  const none = programPage(staff, [])
+  assert.ok(none.includes('The next public cohort isn’t scheduled yet'))
+  const open = { name: 'Cohort 2', status: 'open', start: '2027-02-01', end: '2027-02-19', seats: 8, seatsLeft: 5, sessions: [{ date: '2027-02-01', title: 'VORAS, atoms and stores', time: '9 AM – 12 PM ET' }] }
+  const html = programPage(staff, [open, { name: 'Cohort 1', status: 'completed', start: '2026-11-13', end: '2026-12-04' }])
+  assert.ok(!html.includes('isn’t scheduled yet'))
+  assert.ok(html.includes('<h3>Cohort 2</h3>') && html.includes('5 of 8 seats left') && html.includes('Reserve a seat'))
+  assert.ok(html.indexOf('Cohort 2') < html.indexOf('Past cohorts'))
 })

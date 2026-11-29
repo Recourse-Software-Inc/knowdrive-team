@@ -19,6 +19,7 @@ Each person gets two pages:
 | `src/` | Stylesheet and brand assets shared by every card. |
 | `scripts/build.mjs` | Writes the site into `docs/`. No dependencies; Node 20 or later. |
 | `scripts/qr.mjs` | The QR encoder the build uses. |
+| `program/cohorts.json` | The Architect Program's cohorts, upcoming and past. |
 | `docs/verify/` | One public record per credential. |
 | `docs/` | The built site. GitHub Pages serves this folder from `main`. |
 
@@ -66,6 +67,40 @@ verify page when it is pasted into LinkedIn, Slack and the like, and
 image" for posts and the certification's Media. It needs Playwright and Chrome;
 the site build itself still has no dependencies. Re-run it when a credential,
 name or portrait changes, then rebuild.
+
+## The Architect Program page
+
+`team.knowdrive.ai/architect` explains the KnowDrive Architect Program: the
+welcome video, what a certified architect can do, how the program runs,
+pricing, cohorts and the certified architects. Every card, booking page and
+verify page ends with a "Become a Certified KnowDrive Architect" link to it.
+
+The video, prices and copy live in `scripts/build.mjs` (`PROGRAM`, `OUTCOMES`,
+`STEPS` and `programPage`). Cohorts live in `program/cohorts.json`; with no
+upcoming cohort the page offers "Notify me" and a private cohort instead. To
+announce one, add an entry, rebuild and push:
+
+```json
+{
+  "name": "Cohort 2",
+  "status": "open",
+  "format": "Public cohort",
+  "timezone": "Eastern Time",
+  "start": "2027-02-01",
+  "end": "2027-02-19",
+  "seats": 8,
+  "seatsLeft": 8,
+  "registerUrl": "https://buy.stripe.com/...",
+  "sessions": [
+    { "date": "2027-02-01", "title": "VORAS, atoms and stores", "time": "9 AM – 12 PM ET" }
+  ]
+}
+```
+
+`status` is `open`, `waitlist`, `full` or `completed`; completed cohorts are
+listed under "Past cohorts". `registerUrl` is optional: without it, "Reserve a
+seat" opens an email to Joel. `seats`, `seatsLeft`, `sessions`, `timezone` and
+`note` are optional too.
 
 ## Adding a person
 

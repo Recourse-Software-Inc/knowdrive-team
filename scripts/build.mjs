@@ -40,7 +40,7 @@ export function loadStaff(dir = join(ROOT, 'staff')) {
     const fail = (msg) => { throw new Error(`staff/${file}: ${msg}`) }
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(p.slug ?? '')) fail('slug must be lowercase letters, digits and single hyphens')
     if (file !== `${p.slug}.json`) fail(`slug "${p.slug}" must match the filename`)
-    if (['assets', 'docs', 'favicon', 'verify'].includes(p.slug)) fail(`slug "${p.slug}" is reserved`)
+    if (['assets', 'docs', 'favicon', 'verify', 'architect', 'program'].includes(p.slug)) fail(`slug "${p.slug}" is reserved`)
     for (const key of ['name', 'givenName', 'familyName', 'title', 'org', 'email', 'portrait']) {
       if (!p[key]) fail(`"${key}" is required`)
     }
@@ -145,7 +145,7 @@ const LINKEDIN_ICON =
 
 // `up` is the relative path from the page to the site root, so the same files
 // work on the custom domain, on the github.io project URL and from a local folder.
-function page({ title, description, canonical, image, imageSize, up, body }) {
+function page({ title, description, canonical, image, imageSize, up, body, css = [], theme = '#fbfaff' }) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -155,7 +155,7 @@ function page({ title, description, canonical, image, imageSize, up, body }) {
 <meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${esc(canonical)}">
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#fbfaff">
+<meta name="theme-color" content="${theme}">
 <meta property="og:type" content="${imageSize ? 'website' : 'profile'}">
 <meta property="og:site_name" content="${esc(PRODUCT.name)}">
 <meta property="og:title" content="${esc(title)}">
@@ -170,7 +170,7 @@ function page({ title, description, canonical, image, imageSize, up, body }) {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="${FONTS}">
-<link rel="stylesheet" href="${up}assets/card.css">
+<link rel="stylesheet" href="${up}assets/card.css">${css.map((c) => `\n<link rel="stylesheet" href="${up}assets/${c}">`).join('')}
 </head>
 <body>
 ${body}
@@ -183,7 +183,11 @@ ${body}
 const linkedinLabel = (p) =>
   decodeURIComponent(p.linkedin.replace(/^https:\/\/(www\.)?linkedin\.com\//, '').replace(/\/$/, '')).replace(/-(?=[0-9a-f]*\d)[0-9a-f]{8,}$/, '')
 
-const foot = `<p class="kds-foot"><a href="${PRODUCT.url}">${PRODUCT.name}</a> · ${PRODUCT.tagline}</p>`
+// Every page ends with the way into the certification program.
+const foot = (up) => [
+  `<a class="kds-become" href="${up}${PROGRAM.slug}/"><span class="kds-become-ico">${icon('seal', 22)}</span><span><b>Become a Certified KnowDrive Architect</b><small>Live training, a capstone on your own content, and a verifiable credential</small></span>${icon('chevron', 18)}</a>`,
+  `<p class="kds-foot"><a href="${PRODUCT.url}">${PRODUCT.name}</a> · ${PRODUCT.tagline}</p>`,
+].join('\n')
 
 function qrMarkup(p) {
   const qr = qrEncode(urls(p).meet, { ecl: 'M' })
@@ -244,7 +248,7 @@ export function verifyPage(p, c) {
     `<p class="kds-alt">This page is the issuer's record of the credential. Questions: <a href="mailto:joel@recoursellm.com">joel@recoursellm.com</a>.</p>`,
     `</div>`,
     `</article>`,
-    foot,
+    foot('../../'),
     `</main>`,
     `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`,
   ].join('\n')
@@ -311,7 +315,7 @@ export function cardPage(p) {
     `</section>`,
     `</div>`,
     `</article>`,
-    foot,
+    foot('../'),
     `<dialog class="kds-dialog" id="kds-qr-dialog" aria-label="QR code: ${lower(p)} a meeting with ${esc(p.name)}">`,
     qr,
     `<b>${verb(p)} a meeting with ${first}</b><span>Scan with a phone camera</span>`,
@@ -344,7 +348,7 @@ export function meetPage(p) {
     `<div><h1>${verb(p)} a meeting with ${first}</h1><p>${esc(p.title)} · ${esc(p.org)}</p></div>`,
     `</header>`,
   ]
-  const close = [`</article>`, foot, `</main>`]
+  const close = [`</article>`, foot('../../'), `</main>`]
   let middle
   if (!embeds(p) && books(p)) {
     const url = p.booking.page
@@ -390,6 +394,171 @@ export function meetPage(p) {
   })
 }
 
+// --- Architect Program ----------------------------------------------------------
+// /architect/: what the program is, the welcome video, pricing, and the cohorts
+// in program/cohorts.json. Every card, booking and verify page links here.
+export const PROGRAM = {
+  slug: 'architect',
+  name: 'KnowDrive Architect Program',
+  credential: 'Certified KnowDrive Architect',
+  video: { id: 'fTkV7KxYOWw', title: "KnowDrive Architect Program: Session 0, welcome and what's in the course" },
+  contact: 'joel@recoursellm.com',
+}
+const COHORT_STATUS = { open: 'Enrolling', waitlist: 'Waitlist', full: 'Full', completed: 'Completed' }
+
+export function loadCohorts(file = join(ROOT, 'program', 'cohorts.json')) {
+  if (!existsSync(file)) return []
+  const list = JSON.parse(readFileSync(file, 'utf8'))
+  list.forEach((c, i) => {
+    const fail = (msg) => { throw new Error(`program/cohorts.json[${i}]: ${msg}`) }
+    if (!c.name) fail('"name" is required')
+    if (!(c.status in COHORT_STATUS)) fail(`"status" must be one of ${Object.keys(COHORT_STATUS).join(', ')}`)
+    for (const k of ['start', 'end']) if (!/^\d{4}-\d{2}-\d{2}$/.test(c[k] ?? '')) fail(`"${k}" must be YYYY-MM-DD`)
+    if (c.registerUrl && !/^https:\/\/[^\s"<>]+$/.test(c.registerUrl)) fail('"registerUrl" must be an https URL')
+    for (const s of c.sessions ?? []) if (!/^\d{4}-\d{2}-\d{2}$/.test(s.date ?? '')) fail('each session needs "date" as YYYY-MM-DD')
+  })
+  return list
+}
+
+const shortDate = (iso) => { const [y, m, d] = iso.split('-').map(Number); return `${MONTHS[m - 1].slice(0, 3)} ${d}` }
+const dateRange = (a, b) => {
+  const [ya, ma] = a.split('-'), [yb, mb] = b.split('-')
+  if (ya !== yb) return `${shortDate(a)}, ${ya} – ${shortDate(b)}, ${yb}`
+  return ma === mb ? `${shortDate(a)} – ${Number(b.split('-')[2])}, ${yb}` : `${shortDate(a)} – ${shortDate(b)}, ${yb}`
+}
+const enquire = (subject) => `mailto:${PROGRAM.contact}?subject=${encodeURIComponent(subject)}`
+
+const OUTCOMES = [
+  ['Explain the engine', 'Walk a client’s tech lead through VORAS, atoms and the four live masks: entitlement, store, tag and version.'],
+  ['Design and load a corpus', 'Lay out tags and paths for real content, ingest it through the right channel, and verify every write by content hash.'],
+  ['Pick the right retrieval', 'Choose hybrid, vector or full-text search for each question, narrow with tags, and tune distance for the client’s data.'],
+  ['Build extraction flows', 'Turn a corpus into structured output and a coverage dashboard with KnowDrive’s server skills, packaged as a reusable skill.'],
+  ['Work as a team', 'Capture and resume work with KD:Narrative, hand a stream to a teammate, and share access with least-privilege tokens.'],
+  ['Size the deployment', 'Estimate a client’s monthly bill from atoms, storage and searches, and recommend cloud or on-prem.'],
+]
+const STEPS = [
+  ['Setup', '1 hour', 'Your own KnowDrive sandbox, an MCP client connected, and a 45-minute assessment so Session 1 starts at your level.'],
+  ['Session 1 · VORAS, atoms and stores', '3 hours live', 'Why KnowDrive cuts content the way it does. Lab: design a tag vocabulary and fill your store with verified writes.'],
+  ['Session 2 · Retrieval', '3 hours live', 'Hybrid, vector and full-text search, tag narrowing and multi-hop questions. Lab: 12 graded retrieval challenges.'],
+  ['Session 3 · Extraction, dashboards and teamwork', '3 hours live', 'Server skills, extraction flows, dashboards and KD:Narrative. Lab: extract structured data and chart coverage.'],
+  ['Capstone', 'About 4 days', 'Load one of your own corpora and build an end-to-end extraction flow, then demo it as if to a client in a 60-minute review.'],
+  ['Certification', 'Pass mark 80%', 'Your credential gets a public record and an Add to LinkedIn button. Missed the mark? You get another go during office hours.'],
+  ['Office hours', '30 days', 'An hour a week with the KnowDrive team for corpus design, stubborn flows, cost questions and client go-lives.'],
+]
+
+function cohortItem(c) {
+  const status = COHORT_STATUS[c.status]
+  const seats = c.seats ? `${c.seatsLeft ?? c.seats} of ${c.seats} seats left` : ''
+  const sessions = (c.sessions ?? []).map((s) => `<li><b>${esc(shortDate(s.date))}</b><span>${esc([s.title, s.time].filter(Boolean).join(' · '))}</span></li>`).join('')
+  const open = c.status === 'open' || c.status === 'waitlist'
+  const cta = open
+    ? `<a class="kdp-btn kdp-btn-primary" href="${esc(c.registerUrl || enquire(`${c.status === 'open' ? 'Reserve a seat' : 'Join the waitlist'}: ${PROGRAM.name}, ${c.name}`))}"${c.registerUrl ? ' target="_blank" rel="noopener"' : ''}>${c.status === 'open' ? 'Reserve a seat' : 'Join the waitlist'}</a>`
+    : ''
+  return `<li class="kdp-cohort kdp-${esc(c.status)}"><div class="kdp-cohort-head"><span class="kdp-status">${status}</span><h3>${esc(c.name)}</h3><p>${esc(dateRange(c.start, c.end))}${c.format ? ` · ${esc(c.format)}` : ''}${c.timezone ? ` · ${esc(c.timezone)}` : ''}</p>${c.note ? `<p class="kdp-note">${esc(c.note)}</p>` : ''}</div>${sessions ? `<ul class="kdp-sessions">${sessions}</ul>` : ''}<div class="kdp-cohort-foot">${seats ? `<span>${esc(seats)}</span>` : ''}${cta}</div></li>`
+}
+
+export function programPage(staff, cohorts) {
+  const upcoming = cohorts.filter((c) => c.status !== 'completed').sort((a, b) => a.start.localeCompare(b.start))
+  const past = cohorts.filter((c) => c.status === 'completed').sort((a, b) => b.start.localeCompare(a.start))
+  // Architects certified by KnowDrive outside the KnowDrive team itself.
+  const certified = staff.filter((p) => p.credentials?.length && p.org !== PRODUCT.name)
+  const v = PROGRAM.video
+  const thumb = `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`
+  const watch = `https://www.youtube.com/watch?v=${v.id}`
+  const body = [
+    `<div class="kdp">`,
+    `<header class="kdp-hero">`,
+    `<div class="kdp-glow" aria-hidden="true"></div>`,
+    `<nav class="kdp-nav"><a class="kdp-brand" href="${PRODUCT.url}"><img src="../assets/kd-mark-white.svg" alt="" width="34" height="24">${PRODUCT.name}</a><a class="kdp-navlink" href="#pricing">Pricing</a><a class="kdp-navlink" href="#cohorts">Cohorts</a></nav>`,
+    `<div class="kdp-hero-in">`,
+    `<div class="kdp-hero-copy">`,
+    `<p class="kdp-pill">${icon('seal', 18)}Certification program</p>`,
+    `<h1>Become a Certified <em>KnowDrive</em> Architect</h1>`,
+    `<p class="kdp-lede">Three live sessions, hands-on labs in your own sandbox, and a capstone on your own content. You finish able to design, load and operate KnowDrive for clients, with a credential anyone can verify.</p>`,
+    `<div class="kdp-ctas"><a class="kdp-btn kdp-btn-primary" href="#cohorts">See cohorts</a><a class="kdp-btn kdp-btn-ghost" href="#pricing">Pricing</a></div>`,
+    `</div>`,
+    `<div class="kdp-video" id="kdp-video">`,
+    `<a class="kdp-play" href="${esc(watch)}" target="_blank" rel="noopener" data-id="${esc(v.id)}" aria-label="Play the welcome video: ${esc(v.title)}">`,
+    `<img src="${esc(thumb)}" alt="" width="480" height="360" loading="eager">`,
+    `<span class="kdp-play-btn"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></span>`,
+    `<span class="kdp-play-cap"><b>Welcome to the program</b><small>Session 0 · What’s in the course</small></span>`,
+    `</a>`,
+    `</div>`,
+    `</div>`,
+    `<ul class="kdp-stats">`,
+    `<li><b>3 × 3 h</b><span>Live virtual sessions</span></li>`,
+    `<li><b>90 min</b><span>Hands-on lab every session</span></li>`,
+    `<li><b>1</b><span>Capstone on your own corpus</span></li>`,
+    `<li><b>30 days</b><span>Weekly office hours after</span></li>`,
+    `</ul>`,
+    `</header>`,
+
+    `<main class="kdp-main">`,
+    `<section class="kdp-sec">`,
+    `<h2>What a certified architect can do</h2>`,
+    `<p class="kdp-sub">Six things, unaided, in an empty store. The capstone checks every one.</p>`,
+    `<ol class="kdp-outcomes">${OUTCOMES.map(([t, d]) => `<li><h3>${esc(t)}</h3><p>${esc(d)}</p></li>`).join('')}</ol>`,
+    `</section>`,
+
+    `<section class="kdp-sec">`,
+    `<h2>How the program runs</h2>`,
+    `<p class="kdp-sub">About three weeks from first login to certification. Every live session is a 75-minute walkthrough, a 90-minute lab and a 15-minute wrap-up, and each lab builds on the last.</p>`,
+    `<ol class="kdp-steps">${STEPS.map(([t, d, x]) => `<li><div class="kdp-step-head"><h3>${esc(t)}</h3><span>${esc(d)}</span></div><p>${esc(x)}</p></li>`).join('')}</ol>`,
+    `</section>`,
+
+    `<section class="kdp-sec" id="pricing">`,
+    `<h2>Pricing</h2>`,
+    `<p class="kdp-sub">Everything in the program is included in the seat price: the live sessions, labs, a sandbox for the length of the program, the capstone review, the credential and 30 days of office hours.</p>`,
+    `<div class="kdp-prices">`,
+    `<article class="kdp-price"><h3>Per seat</h3><p class="kdp-amount">$2,560</p><p>Join a scheduled cohort with architects from other teams.</p><ul><li>3 live sessions and 4 graded labs</li><li>Capstone review and certification</li><li>30 days of weekly office hours</li></ul><a class="kdp-btn kdp-btn-ghost" href="#cohorts">See cohorts</a></article>`,
+    `<article class="kdp-price kdp-price-feature"><p class="kdp-tag">For partner teams</p><h3>Private cohort</h3><p class="kdp-amount">$7,680</p><p>Up to three architects from your team, on your schedule, with the capstone built on your own client content.</p><ul><li>Sessions tuned from your team’s assessment</li><li>Capstone on your real corpus</li><li>Everything in the per-seat program</li></ul><a class="kdp-btn kdp-btn-primary" href="${esc(enquire(`Private cohort: ${PROGRAM.name}`))}">Ask about a private cohort</a></article>`,
+    `</div>`,
+    `<p class="kdp-fine">Sandboxes are free during the program. To keep yours afterwards it’s $320 a month, cancel anytime.</p>`,
+    `</section>`,
+
+    `<section class="kdp-sec" id="cohorts">`,
+    `<h2>Upcoming cohorts</h2>`,
+    upcoming.length
+      ? `<ul class="kdp-cohorts">${upcoming.map(cohortItem).join('')}</ul>`
+      : `<div class="kdp-empty"><span class="kdp-empty-ico">${icon('calendar', 26)}</span><div><h3>The next public cohort isn’t scheduled yet</h3><p>Tell us you’re interested and you’ll hear first when dates are set. Teams can start sooner with a private cohort.</p></div><div class="kdp-empty-ctas"><a class="kdp-btn kdp-btn-primary" href="${esc(enquire(`Notify me: next ${PROGRAM.name} cohort`))}">Notify me</a><a class="kdp-btn kdp-btn-ghost" href="${esc(enquire(`Private cohort: ${PROGRAM.name}`))}">Private cohort</a></div></div>`,
+    past.length ? `<h3 class="kdp-past-h">Past cohorts</h3><ul class="kdp-cohorts kdp-past">${past.map(cohortItem).join('')}</ul>` : '',
+    `</section>`,
+
+    certified.length
+      ? `<section class="kdp-sec"><h2>Certified architects</h2><p class="kdp-sub">Every credential has a public record that employers and clients can check.</p><ul class="kdp-people">${certified.map((p) => `<li><a href="../${esc(p.slug)}/"><img src="../${esc(p.slug)}/portrait.jpg" alt="" width="64" height="64"><span><b>${esc(p.name)}</b><small>${esc(p.org)}</small></span></a></li>`).join('')}</ul></section>`
+      : '',
+
+    `<section class="kdp-sec kdp-close">`,
+    `<h2>Questions before you enrol?</h2>`,
+    `<p class="kdp-sub">Talk to Joel Augé, who runs the program, about fit, prerequisites or a date for your team.</p>`,
+    `<div class="kdp-ctas"><a class="kdp-btn kdp-btn-primary" href="../joelauge/meet/">${icon('calendar')}Book a call</a><a class="kdp-btn kdp-btn-ghost" href="${esc(enquire(PROGRAM.name))}">${icon('mail')}Email ${PROGRAM.contact}</a></div>`,
+    `</section>`,
+    `</main>`,
+    `<p class="kds-foot"><a href="${PRODUCT.url}">${PRODUCT.name}</a> · ${PRODUCT.tagline}</p>`,
+    `</div>`,
+    // The video loads from YouTube only when someone presses play.
+    `<script>(function(){var a=document.querySelector('.kdp-play');if(!a)return;a.addEventListener('click',function(e){e.preventDefault();var f=document.createElement('iframe');f.src='https://www.youtube-nocookie.com/embed/'+a.dataset.id+'?autoplay=1&rel=0&modestbranding=1';f.title=a.getAttribute('aria-label');f.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';a.replaceWith(f)})})();</script>`,
+    `<script type="application/ld+json">${JSON.stringify({
+      '@context': 'https://schema.org', '@type': 'Course', name: PROGRAM.name,
+      description: 'Live training, hands-on labs and a capstone that certify architects to design, load and operate KnowDrive.',
+      provider: { '@type': 'Organization', name: ISSUER.name, url: ISSUER.url },
+      educationalCredentialAwarded: PROGRAM.credential,
+    }).replace(/</g, '\\u003c')}</script>`,
+  ].join('\n')
+  const og = existsSync(join(ROOT, 'staff', 'og', 'program.png'))
+  return page({
+    title: `Become a ${PROGRAM.credential}`,
+    description: 'Three live sessions, hands-on labs in your own KnowDrive sandbox, and a capstone on your own content. Earn a credential anyone can verify.',
+    canonical: `${ORIGIN}/${PROGRAM.slug}/`,
+    image: og ? `${ORIGIN}/${PROGRAM.slug}/og.png` : `${ORIGIN}/favicon.svg`,
+    imageSize: og ? [1200, 627] : undefined,
+    up: '../',
+    body,
+    css: ['program.css'],
+    theme: '#15151f',
+  })
+}
+
 // --- Site --------------------------------------------------------------------
 /** Every file of the built site: path under docs/ -> string or Buffer. */
 export function outputs(staff = loadStaff()) {
@@ -400,7 +569,11 @@ export function outputs(staff = loadStaff()) {
     'favicon.svg': src('favicon.svg'),
     'assets/card.css': src('card.css'),
     'assets/kd-mark-white.svg': src('kd-mark-white.svg'),
+    'assets/program.css': src('program.css'),
+    [`${PROGRAM.slug}/index.html`]: programPage(staff, loadCohorts()),
   }
+  const programOg = join(ROOT, 'staff', 'og', 'program.png')
+  if (existsSync(programOg)) out[`${PROGRAM.slug}/og.png`] = readFileSync(programOg)
   for (const p of staff) {
     const qr = qrEncode(urls(p).meet, { ecl: 'M' })
     out[`${p.slug}/index.html`] = cardPage(p)
