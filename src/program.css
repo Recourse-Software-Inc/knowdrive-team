@@ -42,9 +42,9 @@
 
 /* Before the first play: the poster, a big violet play button and the title */
 .kdv-big { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; background: linear-gradient(180deg, rgba(12, 12, 20, 0) 45%, rgba(12, 12, 20, .82)); cursor: pointer; color: #fff; font: inherit; text-align: left; }
-.kdv-big-btn { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); display: grid; place-items: center; width: 88px; height: 88px; border-radius: 50%; background: #6c5ce7; padding-left: 4px;
+.kdv-big-btn { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); display: grid; place-items: center; width: 88px; height: 88px; border-radius: 50%; background: #6c5ce7;
   box-shadow: 0 0 0 10px rgba(108, 92, 231, .28), 0 16px 40px rgba(0, 0, 0, .45); transition: transform .2s; }
-.kdv-big-btn svg { width: 34px; height: 34px; }
+.kdv-big-btn svg { width: 34px; height: 34px; transform: translateX(-2px); }
 .kdv-big-btn .i-pause, .kdv-play .i-pause { display: none; }
 .kdv-big:hover .kdv-big-btn { transform: translate(-50%, -50%) scale(1.06); }
 .kdv-big-btn::after { content: ""; position: absolute; inset: -10px; border-radius: 50%; border: 2px solid rgba(185, 175, 250, .55); animation: kdv-ping 2.4s ease-out infinite; }
