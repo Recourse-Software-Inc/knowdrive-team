@@ -1,0 +1,25 @@
+{
+  "slug": "dmitrykirsanov",
+  "name": "Dmitry Kirsanov",
+  "givenName": "Dmitry",
+  "familyName": "Kirsanov",
+  "title": "XML Developer",
+  "org": "Precision Content",
+  "orgUrl": "https://www.precisioncontent.com/",
+  "bio": "Completed the KnowDrive Architect Program in November 2026: KnowDrive stores, hybrid retrieval, extraction flows and team workflows.",
+  "email": "dmitry@precisioncontent.com",
+  "phone": "+1 437 703 1882",
+  "linkedin": "",
+  "portrait": "dmitrykirsanov.jpg",
+  "booking": {
+    "url": ""
+  },
+  "credentials": [
+    {
+      "name": "Certified KnowDrive Architect",
+      "id": "KDA-2026-1127-02",
+      "issued": "2026-11-27",
+      "program": "KnowDrive Architect Program, November 2026 cohort"
+    }
+  ]
+}

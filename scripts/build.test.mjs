@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { qrEncode, qrSvgPath, qrPng, formatInfo, rsRemainder, dataCodewords } from './qr.mjs'
-import { loadStaff, outputs, vcard, cardPage, meetPage, urls, books, DOMAIN } from './build.mjs'
+import { loadStaff, outputs, vcard, cardPage, meetPage, verifyPage, verifyUrl, linkedinAdd, urls, books, embeds, DOMAIN } from './build.mjs'
 
 // --- QR encoder: vectors from ISO/IEC 18004 ----------------------------------
 test('qr: format information matches the spec example (level M, mask 5)', () => {
@@ -99,7 +99,8 @@ test('site: the QR, the card button and the vCard all lead to the booking page',
     const vcf = vcard(p)
     assert.match(vcf, /^BEGIN:VCARD\r\nVERSION:3\.0\r\n/)
     assert.ok(vcf.includes(`EMAIL;TYPE=INTERNET,WORK:${p.email}\r\n`))
-    assert.ok(vcf.includes(`NOTE:${books(p) ? 'Book' : 'Request'} a meeting: https://${DOMAIN}/${p.slug}/meet\r\n`))
+    const note = vcf.replace(/\r\n /g, '').match(/^NOTE:(.*)$/m)[1]
+    assert.ok(note.startsWith(`${books(p) ? 'Book' : 'Request'} a meeting: https://${DOMAIN}/${p.slug}/meet`))
     assert.ok(vcf.endsWith('END:VCARD\r\n'))
     for (const line of vcf.split('\r\n')) assert.ok(Buffer.byteLength(line) <= 75, 'vCard line folding')
     // Unfolding the photo gives back the portrait, byte for byte.
@@ -133,8 +134,8 @@ test('site: /meet books with a schedule and asks by email without one', () => {
 test('site: the pages as built match each person\'s booking setting', () => {
   for (const p of staff) {
     const html = meetPage(p)
-    assert.equal(html.includes('<iframe'), books(p))
-    if (books(p)) assert.ok(html.includes(`<iframe src="${p.booking.url}?gv=true"`))
+    assert.equal(html.includes('<iframe'), embeds(p))
+    if (embeds(p)) assert.ok(html.includes(`<iframe src="${p.booking.url}?gv=true"`))
   }
 })
 
@@ -145,4 +146,38 @@ test('site: the LinkedIn row shows the decoded profile path without the numeric 
   assert.equal(row('https://www.linkedin.com/in/pierre-aug%C3%A9-820740376/'), 'in/pierre-augé')
   assert.equal(row('https://www.linkedin.com/in/raymond-auge/'), 'in/raymond-auge')
   assert.equal(row('https://www.linkedin.com/in/ana-facade/'), 'in/ana-facade')
+})
+
+test('site: an external booking page is linked from /meet, not embedded', () => {
+  const p = { ...staff[0], booking: { url: '', page: 'https://example.com/book-me' } }
+  const html = meetPage(p)
+  assert.ok(!html.includes('<iframe'))
+  assert.ok(html.includes('href="https://example.com/book-me" target="_blank" rel="noopener"'))
+  assert.ok(cardPage(p).includes('Book a meeting</a>'))
+})
+
+// Each credential has a public page that its certificate and LinkedIn entry
+// point to; the holder's card links to it and names the issuer.
+test('site: every credential has a verify page, linked from the card and from LinkedIn', () => {
+  const out = outputs(staff)
+  const holders = staff.filter((p) => p.credentials?.length)
+  assert.ok(holders.length > 0)
+  const ids = new Set()
+  for (const p of holders) {
+    for (const c of p.credentials) {
+      assert.ok(!ids.has(c.id), `duplicate credential id ${c.id}`)
+      ids.add(c.id)
+      const path = `verify/${c.id.toLowerCase()}/index.html`
+      assert.ok(path in out, path)
+      const page = verifyPage(p, c)
+      assert.ok(page.includes(`<link rel="canonical" href="${verifyUrl(c)}">`))
+      assert.ok(page.includes(`<code>${c.id}</code>`) && page.includes(p.name))
+      assert.ok(cardPage(p).includes(`href="../verify/${c.id.toLowerCase()}/"`))
+      const li = new URL(linkedinAdd(c))
+      assert.equal(li.searchParams.get('certUrl'), verifyUrl(c))
+      assert.equal(li.searchParams.get('certId'), c.id)
+      assert.equal(li.searchParams.get('organizationId'), '113021720')
+      assert.ok(vcard(p).replace(/\r\n /g, '').includes(c.id))
+    }
+  }
 })

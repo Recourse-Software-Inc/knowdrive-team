@@ -4,6 +4,8 @@
 //
 //   /<slug>/        the card: portrait, role, contact rows, "Save contact"
 //                   (a vCard file), and a QR code that opens the booking page
+//   /verify/<id>/   one page per credential a person holds (credentials[]),
+//                   the public record a certificate or LinkedIn entry links to
 //   /<slug>/meet/   the booking page: the person's Google Calendar appointment
 //                   schedule, embedded. This is the URL the QR encodes, so a
 //                   printed code keeps working if the schedule is replaced.
@@ -38,7 +40,7 @@ export function loadStaff(dir = join(ROOT, 'staff')) {
     const fail = (msg) => { throw new Error(`staff/${file}: ${msg}`) }
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(p.slug ?? '')) fail('slug must be lowercase letters, digits and single hyphens')
     if (file !== `${p.slug}.json`) fail(`slug "${p.slug}" must match the filename`)
-    if (['assets', 'docs', 'favicon'].includes(p.slug)) fail(`slug "${p.slug}" is reserved`)
+    if (['assets', 'docs', 'favicon', 'verify'].includes(p.slug)) fail(`slug "${p.slug}" is reserved`)
     for (const key of ['name', 'givenName', 'familyName', 'title', 'org', 'email', 'portrait']) {
       if (!p[key]) fail(`"${key}" is required`)
     }
@@ -46,6 +48,13 @@ export function loadStaff(dir = join(ROOT, 'staff')) {
     if (p.phone && !/^\+[1-9]\d{6,14}$/.test(digits(p.phone))) fail('"phone" must be international format, e.g. "+1 416 555 0100"')
     if (p.linkedin && !/^https:\/\/[^\s"<>]+$/.test(p.linkedin)) fail('"linkedin" must be an https URL')
     if (p.booking?.url && !/^https:\/\/[^\s"<>]+$/.test(p.booking.url)) fail('"booking.url" must be an https URL')
+    if (p.booking?.page && !/^https:\/\/[^\s"<>]+$/.test(p.booking.page)) fail('"booking.page" must be an https URL')
+    if (p.orgUrl && !/^https:\/\/[^\s"<>]+$/.test(p.orgUrl)) fail('"orgUrl" must be an https URL')
+    for (const c of p.credentials ?? []) {
+      if (!/^[A-Z0-9]+(-[A-Z0-9]+)+$/.test(c.id ?? '')) fail('credential "id" must be capitals, digits and hyphens, e.g. "KDA-2026-1127-01"')
+      if (!c.name) fail(`credential ${c.id}: "name" is required`)
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(c.issued ?? '')) fail(`credential ${c.id}: "issued" must be YYYY-MM-DD`)
+    }
     return { ...p, portraitBytes: readFileSync(join(dir, p.portrait)) }
   })
 }
@@ -56,7 +65,27 @@ export const urls = (p) => ({ card: `${ORIGIN}/${p.slug}`, meet: `${ORIGIN}/${p.
 // With a Google Calendar appointment schedule, /meet books a time. Until a
 // person has one it asks for a meeting by email. The URL is the same either
 // way, so a QR code already handed out starts booking the day the link is added.
-export const books = (p) => Boolean(p.booking?.url)
+// A person can instead have a booking page elsewhere (booking.page, such as
+// Microsoft Bookings) that cannot be embedded: /meet then links to it.
+export const embeds = (p) => Boolean(p.booking?.url)
+export const books = (p) => Boolean(p.booking?.url || p.booking?.page)
+
+// --- Credentials ---------------------------------------------------------------
+// Issued by KnowDrive. Each has a public page at /verify/<id>/, which is the
+// credential URL on a certificate and on the holder's LinkedIn profile.
+export const ISSUER = { name: 'KnowDrive', legalName: 'Recourse Software Inc.', url: 'https://knowdrive.ai/', linkedinOrgId: '113021720' }
+export const verifyUrl = (c) => `${ORIGIN}/verify/${c.id.toLowerCase()}/`
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+export const longDate = (iso) => { const [y, m, d] = iso.split('-').map(Number); return `${MONTHS[m - 1]} ${d}, ${y}` }
+/** LinkedIn's "Add licence or certification" form, filled in for this credential. */
+export const linkedinAdd = (c) => {
+  const [y, m] = c.issued.split('-').map(Number)
+  return 'https://www.linkedin.com/profile/add?' + new URLSearchParams({
+    startTask: 'CERTIFICATION_NAME', name: c.name, organizationId: ISSUER.linkedinOrgId,
+    issueYear: String(y), issueMonth: String(m), certUrl: verifyUrl(c), certId: c.id,
+  })
+}
+const orgHome = (p) => p.orgUrl || PRODUCT.url
 const verb = (p) => (books(p) ? 'Book' : 'Request')
 const lower = (p) => verb(p).toLowerCase()
 
@@ -88,7 +117,7 @@ export function vcard(p) {
     ...(p.phone ? [`TEL;TYPE=CELL,VOICE:${digits(p.phone)}`] : []),
     `URL:${card}`,
     ...(p.linkedin ? [`item1.URL:${p.linkedin}`, 'item1.X-ABLabel:LinkedIn'] : []),
-    `NOTE:${vEsc(`${verb(p)} a meeting: ${meet}`)}`,
+    `NOTE:${vEsc([`${verb(p)} a meeting: ${meet}`, ...(p.credentials ?? []).map((c) => `${c.name} (${c.id}): ${verifyUrl(c)}`)].join('\n'))}`,
     `PHOTO;ENCODING=b;TYPE=JPEG:${p.portraitBytes.toString('base64')}`,
     'END:VCARD',
   ].map(fold).join('\r\n') + '\r\n'
@@ -103,6 +132,8 @@ const ICON = {
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a13.5 13.5 0 0 1 0 18 13.5 13.5 0 0 1 0-18z"/>',
   chevron: '<path d="m9 6 6 6-6 6"/>',
   back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+  seal: '<circle cx="12" cy="9" r="6"/><path d="m9.5 9 1.8 1.8L15 7.3M8.5 14l-1.5 7 5-2.5 5 2.5-1.5-7"/>',
+  external: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
 }
 const icon = (name, size = 20) =>
   `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`
@@ -154,6 +185,72 @@ function qrMarkup(p) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dim} ${dim}" shape-rendering="crispEdges" role="img" aria-label="${esc(`QR code: ${lower(p)} a meeting with ${p.name}`)}"><rect width="${dim}" height="${dim}" fill="#fff"/><path fill="#15151f" d="${qrSvgPath(qr, QR_QUIET)}"/></svg>`
 }
 
+const credentialLd = (c) => ({
+  '@type': 'EducationalOccupationalCredential',
+  name: c.name,
+  identifier: c.id,
+  credentialCategory: 'certification',
+  dateCreated: c.issued,
+  url: verifyUrl(c),
+  recognizedBy: { '@type': 'Organization', name: ISSUER.name, url: ISSUER.url },
+})
+
+function credentialSection(p) {
+  const items = p.credentials.map((c) => [
+    `<li class="kds-cred">`,
+    `<span class="kds-ico">${icon('seal')}</span>`,
+    `<div class="kds-cred-txt"><b>${esc(c.name)}</b><small>Issued by ${ISSUER.name} · ${esc(longDate(c.issued))}</small><small>Credential ID <code>${esc(c.id)}</code></small>`,
+    `<a class="kds-cred-link" href="../verify/${esc(c.id.toLowerCase())}/">Verify credential${icon('chevron', 16)}</a></div>`,
+    `</li>`,
+  ].join(''))
+  return `<section class="kds-creds" aria-labelledby="kds-creds-h"><h2 id="kds-creds-h">Certifications</h2><ul>${items.join('')}</ul></section>`
+}
+
+export function verifyPage(p, c) {
+  const card = `../../${p.slug}/`
+  const facts = [
+    ['Holder', esc(p.name)],
+    ['Organization', esc(p.org)],
+    ['Credential', esc(c.name)],
+    ['Credential ID', `<code>${esc(c.id)}</code>`],
+    ...(c.program ? [['Program', esc(c.program)]] : []),
+    ['Issued', esc(longDate(c.issued))],
+    ['Expires', 'Does not expire'],
+    ['Issuer', `<a href="${ISSUER.url}">${ISSUER.name}</a> · ${ISSUER.legalName}`],
+  ]
+  const ld = { '@context': 'https://schema.org', ...credentialLd(c), about: { '@type': 'Person', name: p.name, url: `${urls(p).card}/` } }
+  const body = [
+    `<main class="kds">`,
+    `<article class="kds-card kds-verify">`,
+    `<div class="kds-band"><a class="kds-brand" href="${PRODUCT.url}" aria-label="${PRODUCT.name} home"><img src="../../assets/kd-mark-white.svg" alt="" width="29" height="18">${PRODUCT.name}</a></div>`,
+    `<div class="kds-body">`,
+    `<img class="kds-photo" src="${card}portrait.jpg" alt="Portrait of ${esc(p.name)}" width="104" height="104">`,
+    `<p class="kds-valid">${icon('seal', 18)}Valid credential</p>`,
+    `<h1 class="kds-name">${esc(c.name)}</h1>`,
+    `<p class="kds-role">${esc(p.name)} · ${esc(p.org)}</p>`,
+    `<dl class="kds-facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`,
+    `<p class="kds-bio">Holders completed the KnowDrive Architect Program: designing and loading KnowDrive stores, choosing hybrid, vector and full-text retrieval, building extraction flows and dashboards with server skills, and running team work with KD:Narrative.</p>`,
+    `<div class="kds-actions">`,
+    `<a class="kds-btn kds-btn-primary" href="${card}">${icon('save')}${esc(p.givenName)}'s contact card</a>`,
+    `<a class="kds-btn" href="${esc(linkedinAdd(c))}" target="_blank" rel="noopener">${LINKEDIN_ICON}Add to LinkedIn</a>`,
+    `</div>`,
+    `<p class="kds-alt">This page is the issuer's record of the credential. Questions: <a href="mailto:joel@recoursellm.com">joel@recoursellm.com</a>.</p>`,
+    `</div>`,
+    `</article>`,
+    foot,
+    `</main>`,
+    `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`,
+  ].join('\n')
+  return page({
+    title: `${c.name}: ${p.name}`,
+    description: `${p.name} (${p.org}) holds the ${c.name} credential, ID ${c.id}, issued by ${ISSUER.name} on ${longDate(c.issued)}.`,
+    canonical: verifyUrl(c),
+    image: `${urls(p).card}/portrait.jpg`,
+    up: '../../',
+    body,
+  })
+}
+
 export function cardPage(p) {
   const first = esc(p.givenName)
   const qr = qrMarkup(p)
@@ -164,17 +261,18 @@ export function cardPage(p) {
     row(`mailto:${p.email}`, icon('mail'), 'Email', p.email),
     ...(p.phone ? [row(`tel:${digits(p.phone)}`, icon('phone'), 'Phone', p.phone)] : []),
     ...(p.linkedin ? [row(p.linkedin, LINKEDIN_ICON, 'LinkedIn', linkedinLabel(p), ext)] : []),
-    row(PRODUCT.url, icon('globe'), 'Website', new URL(PRODUCT.url).host),
+    row(orgHome(p), icon('globe'), 'Website', new URL(orgHome(p)).host.replace(/^www\./, ''), p.orgUrl ? ext : ''),
   ]
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Person',
     name: p.name,
     jobTitle: plainTitle(p),
-    worksFor: { '@type': 'Organization', name: p.org, url: PRODUCT.url },
+    worksFor: { '@type': 'Organization', name: p.org, url: orgHome(p) },
     url: `${urls(p).card}/`,
     image: `${urls(p).card}/portrait.jpg`,
     ...(p.linkedin ? { sameAs: p.linkedin } : {}),
+    ...(p.credentials?.length ? { hasCredential: p.credentials.map(credentialLd) } : {}),
   }
   const vcfName = `${p.name.normalize('NFD').replace(/[^\x20-\x7e]/g, '').replace(/\s+/g, '-')}.vcf`
   const body = [
@@ -185,7 +283,10 @@ export function cardPage(p) {
     `<img class="kds-photo" src="portrait.jpg" alt="Portrait of ${esc(p.name)}" width="104" height="104">`,
     `<h1 class="kds-name">${esc(p.name)}</h1>`,
     `<p class="kds-role">${esc(p.title)}</p>`,
-    `<p class="kds-org">${esc(p.legalOrg ? `${p.org} · ${p.legalOrg}` : p.org)}</p>`,
+    p.orgUrl
+      ? `<p class="kds-org kds-org-partner"><a href="${esc(p.orgUrl)}"${ext}>${esc(p.org)}</a></p>`
+      : `<p class="kds-org">${esc(p.legalOrg ? `${p.org} · ${p.legalOrg}` : p.org)}</p>`,
+    ...(p.credentials ?? []).map((c) => `<a class="kds-badge" href="../verify/${esc(c.id.toLowerCase())}/">${icon('seal', 18)}${esc(c.name)}</a>`),
     ...(p.bio ? [`<p class="kds-bio">${esc(p.bio)}</p>`] : []),
     `<div class="kds-actions">`,
     `<a class="kds-btn kds-btn-primary" href="meet/">${icon('calendar')}${verb(p)} a meeting</a>`,
@@ -194,10 +295,11 @@ export function cardPage(p) {
     `<ul class="kds-list">`,
     ...rows,
     `</ul>`,
+    ...(p.credentials?.length ? [credentialSection(p)] : []),
     `<section class="kds-qr" aria-labelledby="kds-qr-h">`,
     `<h2 id="kds-qr-h">Scan to ${lower(p)} a meeting</h2>`,
     `<button type="button" class="kds-qr-tile" id="kds-qr-open" aria-label="Enlarge the QR code">${qr}</button>`,
-    `<p>Point a phone camera at the code to ${books(p) ? `pick a time on ${first}'s calendar` : `ask ${first} for a time`}.</p>`,
+    `<p>Point a phone camera at the code to ${embeds(p) ? `pick a time on ${first}'s calendar` : books(p) ? `open ${first}'s booking page` : `ask ${first} for a time`}.</p>`,
     `</section>`,
     `</div>`,
     `</article>`,
@@ -224,7 +326,7 @@ export function cardPage(p) {
 
 export function meetPage(p) {
   const first = esc(p.givenName)
-  const narrow = books(p) ? '' : ' kds-narrow'
+  const narrow = embeds(p) ? '' : ' kds-narrow'
   const open = [
     `<main class="kds">`,
     `<nav class="kds-top${narrow}"><a class="kds-back" href="../">${icon('back', 18)}${first}'s contact card</a></nav>`,
@@ -236,7 +338,17 @@ export function meetPage(p) {
   ]
   const close = [`</article>`, foot, `</main>`]
   let middle
-  if (books(p)) {
+  if (!embeds(p) && books(p)) {
+    const url = p.booking.page
+    middle = [
+      `<p class="kds-lede">Pick a time on ${first}'s booking page. It opens in a new tab, and you'll get a calendar invite once you choose a slot.</p>`,
+      `<div class="kds-actions">`,
+      `<a class="kds-btn kds-btn-primary" href="${esc(url)}" target="_blank" rel="noopener">${icon('calendar')}Open ${first}'s booking page</a>`,
+      `<a class="kds-btn" href="mailto:${esc(p.email)}?subject=${encodeURIComponent('Meeting request')}">${icon('mail')}Email ${first}</a>`,
+      `</div>`,
+      `<p class="kds-alt">Or write to <a href="mailto:${esc(p.email)}">${esc(p.email)}</a>.</p>`,
+    ]
+  } else if (books(p)) {
     const url = p.booking.url
     const embed = url + (url.includes('?') ? '&' : '?') + 'gv=true'
     const tall = Number(p.booking.frameHeightNarrow) || 1320
@@ -261,7 +373,7 @@ export function meetPage(p) {
   return page({
     title: `${verb(p)} a meeting with ${p.name}`,
     description: books(p)
-      ? `Pick a time on ${p.givenName}'s calendar. ${plainTitle(p)} at ${p.org}.`
+      ? `Pick a time ${embeds(p) ? `on ${p.givenName}'s calendar` : `with ${p.givenName}`}. ${plainTitle(p)} at ${p.org}.`
       : `Ask ${p.givenName} for a meeting. ${plainTitle(p)} at ${p.org}.`,
     canonical: `${urls(p).meet}/`,
     image: `${urls(p).card}/portrait.jpg`,
@@ -290,6 +402,7 @@ export function outputs(staff = loadStaff()) {
     // Print-ready copies of the code on the card (business cards, slides).
     out[`${p.slug}/meet-qr.svg`] = qrSvg(qr, { quiet: QR_QUIET, title: `Book a meeting with ${p.name}` }) + '\n'
     out[`${p.slug}/meet-qr.png`] = qrPng(qr, { scale: 24, quiet: QR_QUIET })
+    for (const c of p.credentials ?? []) out[`verify/${c.id.toLowerCase()}/index.html`] = verifyPage(p, c)
   }
   return out
 }

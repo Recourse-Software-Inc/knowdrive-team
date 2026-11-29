@@ -209,6 +209,38 @@ a { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transpar
 .kds-alt { margin: 14px 0 0; font-size: 14px; line-height: 1.6; }
 .kds-alt a { font-weight: 700; color: var(--k-link); text-decoration: underline; text-underline-offset: 3px; }
 
+/* --- Credentials (partner architects) --- */
+.kds-org-partner { margin-top: 4px; font-size: 16px; font-weight: 800; color: var(--k-ink); }
+.kds-org-partner a { border-bottom: 1.5px solid var(--k-line); }
+.kds-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+  padding: 6px 12px 6px 9px;
+  border-radius: 999px;
+  background: var(--k-ink);
+  color: #fff;
+  font: 700 13.5px/1.2 var(--k-font);
+}
+.kds-badge svg { color: #7ce7c4; }
+.kds-badge:hover { background: #2c2c3c; }
+.kds-creds { margin-top: 20px; text-align: left; }
+.kds-creds h2 { margin: 0 0 8px; font: 800 17px/1.25 var(--k-font); letter-spacing: -.015em; color: var(--k-ink); }
+.kds-creds ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.kds-cred { display: flex; gap: 12px; padding: 14px 12px; border: 1px solid var(--k-line); border-radius: 16px; }
+.kds-cred-txt { display: flex; flex-direction: column; min-width: 0; }
+.kds-cred-txt b { font-size: 15px; font-weight: 800; color: var(--k-ink); }
+.kds-cred-txt small { font-size: 13px; color: var(--k-faint); line-height: 1.5; }
+code { font: 600 12.5px/1.4 ui-monospace, 'SF Mono', Menlo, monospace; color: var(--k-strong); background: var(--k-tint); padding: 1px 6px; border-radius: 5px; }
+.kds-cred-link { display: inline-flex; align-items: center; gap: 2px; margin-top: 6px; min-height: 32px; font-size: 14px; font-weight: 700; color: var(--k-link); }
+.kds-valid { display: inline-flex; align-items: center; gap: 6px; margin: 14px 0 0; padding: 4px 11px; border-radius: 999px; background: #e3f5ee; color: #12805f; font-size: 13.5px; font-weight: 700; }
+.kds-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 14px; margin: 18px 0 0; padding: 14px; border: 1px solid var(--k-line); border-radius: 16px; text-align: left; font-size: 14px; }
+.kds-facts dt { color: var(--k-faint); font-weight: 600; }
+.kds-facts dd { margin: 0; color: var(--k-ink); font-weight: 700; overflow-wrap: anywhere; }
+.kds-facts a { color: var(--k-link); }
+.kds-verify .kds-alt { text-align: center; }
+
 @media (min-width: 560px) {
   .kds { padding-top: 40px; }
   .kds-who h1 { font-size: 26px; }

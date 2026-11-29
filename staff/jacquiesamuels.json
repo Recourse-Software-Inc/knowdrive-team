@@ -1,0 +1,26 @@
+{
+  "slug": "jacquiesamuels",
+  "name": "Jacquie Samuels",
+  "givenName": "Jacquie",
+  "familyName": "Samuels",
+  "title": "Director of Professional Services",
+  "org": "Precision Content",
+  "orgUrl": "https://www.precisioncontent.com/",
+  "bio": "Completed the KnowDrive Architect Program in November 2026: KnowDrive stores, hybrid retrieval, extraction flows and team workflows.",
+  "email": "jacquie@precisioncontent.com",
+  "phone": "+1 647 265 8500",
+  "linkedin": "",
+  "portrait": "jacquiesamuels.jpg",
+  "booking": {
+    "url": "",
+    "page": "https://pcas.info/book-jacquiesamuels"
+  },
+  "credentials": [
+    {
+      "name": "Certified KnowDrive Architect",
+      "id": "KDA-2026-1127-03",
+      "issued": "2026-11-27",
+      "program": "KnowDrive Architect Program, November 2026 cohort"
+    }
+  ]
+}
