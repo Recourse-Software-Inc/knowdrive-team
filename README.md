@@ -20,6 +20,7 @@ Each person gets two pages:
 | `scripts/build.mjs` | Writes the site into `docs/`. No dependencies; Node 20 or later. |
 | `scripts/qr.mjs` | The QR encoder the build uses. |
 | `program/cohorts.json` | The Architect Program's cohorts, upcoming and past. |
+| `program/media/` | The welcome video, its poster and its hover-preview strip. |
 | `docs/verify/` | One public record per credential. |
 | `docs/` | The built site. GitHub Pages serves this folder from `main`. |
 
@@ -75,8 +76,28 @@ welcome video, what a certified architect can do, how the program runs,
 pricing, cohorts and the certified architects. Every card, booking page and
 verify page ends with a "Become a Certified KnowDrive Architect" link to it.
 
-The video, prices and copy live in `scripts/build.mjs` (`PROGRAM`, `OUTCOMES`,
-`STEPS` and `programPage`). Cohorts live in `program/cohorts.json`; with no
+Prices and copy live in `scripts/build.mjs` (`PROGRAM`, `OUTCOMES`, `STEPS` and
+`programPage`).
+
+The welcome video plays in KnowDrive's own player (`src/player.js`, styled in
+`src/program.css`): chapter markers on the seek bar, a frame preview on hover,
+a chapter list, speed, picture-in-picture, fullscreen and keyboard shortcuts
+(space or K, J and L for 10 seconds, arrows for 5, N and P for chapters, M, F,
+0 to 9). Without JavaScript the browser's own player shows. `#t=79` in the URL
+starts the video at that second.
+
+The video and its images are in `program/media/`. To replace the video, keep
+it H.264 MP4 with fast start, update `PROGRAM.video` (duration and chapters),
+and remake the poster and preview strip:
+
+```sh
+ffmpeg -i new.mp4 -c copy -movflags +faststart program/media/architect-welcome.mp4
+ffmpeg -ss 13 -i program/media/architect-welcome.mp4 -frames:v 1 -vf scale=1600:-1 -q:v 4 program/media/poster.jpg
+ffmpeg -i program/media/architect-welcome.mp4 -vf "fps=1/2,scale=192:108,tile=10x9" -frames:v 1 -q:v 5 program/media/thumbs.jpg
+```
+
+`sprite.count` in `PROGRAM.video` is the number of frames in the strip: the
+length in seconds divided by 2, rounded up. Cohorts live in `program/cohorts.json`; with no
 upcoming cohort the page offers "Notify me" and a private cohort instead. To
 announce one, add an entry, rebuild and push:
 

@@ -401,7 +401,20 @@ export const PROGRAM = {
   slug: 'architect',
   name: 'KnowDrive Architect Program',
   credential: 'Certified KnowDrive Architect',
-  video: { id: 'fTkV7KxYOWw', title: "KnowDrive Architect Program: Session 0, welcome and what's in the course" },
+  // The welcome video, served from program/media/. Chapters are in seconds.
+  video: {
+    title: 'Welcome to the KnowDrive Architect Program',
+    file: 'architect-welcome.mp4', poster: 'poster.jpg', duration: 172.4,
+    sprite: { file: 'thumbs.jpg', every: 2, cols: 10, w: 192, h: 108, count: 86 },
+    chapters: [
+      { t: 0, title: 'Welcome' },
+      { t: 28, title: 'Four parts' },
+      { t: 59, title: 'Each session' },
+      { t: 79.5, title: 'Six outcomes' },
+      { t: 130, title: 'To certify' },
+      { t: 157.5, title: 'What’s next' },
+    ],
+  },
   contact: 'joel@recoursellm.com',
 }
 const COHORT_STATUS = { open: 'Enrolling', waitlist: 'Waitlist', full: 'Full', completed: 'Completed' }
@@ -457,14 +470,46 @@ function cohortItem(c) {
   return `<li class="kdp-cohort kdp-${esc(c.status)}"><div class="kdp-cohort-head"><span class="kdp-status">${status}</span><h3>${esc(c.name)}</h3><p>${esc(dateRange(c.start, c.end))}${c.format ? ` · ${esc(c.format)}` : ''}${c.timezone ? ` · ${esc(c.timezone)}` : ''}</p>${c.note ? `<p class="kdp-note">${esc(c.note)}</p>` : ''}</div>${sessions ? `<ul class="kdp-sessions">${sessions}</ul>` : ''}<div class="kdp-cohort-foot">${seats ? `<span>${esc(seats)}</span>` : ''}${cta}</div></li>`
 }
 
+const fmtTime = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
+const PLAY_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="i-play" fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/><path class="i-pause" fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>'
+const ctrlIcon = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
+
+// KnowDrive's own player: a native <video> that src/player.js dresses with
+// chapter markers, hover previews, speed, picture-in-picture and fullscreen.
+function videoPlayer(v) {
+  const media = 'media/'
+  const cfg = { duration: v.duration, chapters: v.chapters, sprite: { ...v.sprite, url: `${media}${v.sprite.file}` } }
+  return [
+    `<div class="kdv" data-kdv="${esc(JSON.stringify(cfg))}" style="--kdv-sw:${v.sprite.w * v.sprite.cols}px">`,
+    `<div class="kdv-stage" tabindex="-1">`,
+    `<video src="${media}${esc(v.file)}" poster="${media}${esc(v.poster)}" preload="metadata" playsinline controls aria-label="${esc(v.title)}"></video>`,
+    `<button type="button" class="kdv-big" aria-label="Play: ${esc(v.title)}"><span class="kdv-big-btn">${PLAY_ICON}</span><span class="kdv-big-cap"><b>${esc(v.title)}</b><small>${fmtTime(v.duration)} · ${v.chapters.length} chapters</small></span></button>`,
+    `<div class="kdv-ctrl">`,
+    `<div class="kdv-tip" aria-hidden="true"><span class="kdv-tip-img"></span><b class="kdv-tip-c"></b><span class="kdv-tip-t"></span></div>`,
+    `<div class="kdv-bar" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="${Math.round(v.duration)}" aria-valuenow="0"><span class="kdv-rail"><span class="kdv-buf"></span><span class="kdv-fill"></span><span class="kdv-ticks"></span></span><span class="kdv-knob"></span></div>`,
+    `<div class="kdv-row">`,
+    `<button type="button" class="kdv-btn kdv-play" aria-label="Play">${PLAY_ICON}</button>`,
+    `<span class="kdv-time">0:00 / ${fmtTime(v.duration)}</span>`,
+    `<span class="kdv-now">${esc(v.chapters[0].title)}</span>`,
+    `<span class="kdv-gap"></span>`,
+    `<span class="kdv-vols"><button type="button" class="kdv-btn kdv-mute" aria-label="Mute">${ctrlIcon('<path class="i-spk" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="i-on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="i-off" d="m16 9.5 5 5m0-5-5 5"/>')}</button><input class="kdv-vol" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume"></span>`,
+    `<button type="button" class="kdv-btn kdv-speed" aria-label="Playback speed 1×">1×</button>`,
+    `<button type="button" class="kdv-btn kdv-pip" aria-label="Picture in picture">${ctrlIcon('<rect x="3" y="5" width="18" height="14" rx="2.5"/><rect x="12" y="11" width="7" height="6" rx="1.2" fill="currentColor" stroke="none"/>')}</button>`,
+    `<button type="button" class="kdv-btn kdv-fs" aria-label="Full screen">${ctrlIcon('<path class="i-in" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="i-out" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>')}</button>`,
+    `</div>`,
+    `</div>`,
+    `</div>`,
+    `<ol class="kdv-chapters" aria-label="Chapters">${v.chapters.map((c, i) => `<li><a href="#t=${Math.floor(c.t)}" data-kdv-seek="${c.t}" data-i="${i}"><span>${fmtTime(c.t)}</span>${esc(c.title)}</a></li>`).join('')}</ol>`,
+    `</div>`,
+  ].join('\n')
+}
+
 export function programPage(staff, cohorts) {
   const upcoming = cohorts.filter((c) => c.status !== 'completed').sort((a, b) => a.start.localeCompare(b.start))
   const past = cohorts.filter((c) => c.status === 'completed').sort((a, b) => b.start.localeCompare(a.start))
   // Everyone who holds a credential.
   const certified = staff.filter((p) => p.credentials?.length)
   const v = PROGRAM.video
-  const thumb = `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`
-  const watch = `https://www.youtube.com/watch?v=${v.id}`
   const body = [
     `<div class="kdp">`,
     `<header class="kdp-hero">`,
@@ -477,13 +522,7 @@ export function programPage(staff, cohorts) {
     `<p class="kdp-lede">Three live sessions, hands-on labs in your own sandbox, and a capstone on your own content. You finish able to design, load and operate KnowDrive for clients, with a credential anyone can verify.</p>`,
     `<div class="kdp-ctas"><a class="kdp-btn kdp-btn-primary" href="#cohorts">See cohorts</a><a class="kdp-btn kdp-btn-ghost" href="#pricing">Pricing</a></div>`,
     `</div>`,
-    `<div class="kdp-video" id="kdp-video">`,
-    `<a class="kdp-play" href="${esc(watch)}" target="_blank" rel="noopener" data-id="${esc(v.id)}" aria-label="Play the welcome video: ${esc(v.title)}">`,
-    `<img src="${esc(thumb)}" alt="" width="480" height="360" loading="eager">`,
-    `<span class="kdp-play-btn"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></span>`,
-    `<span class="kdp-play-cap"><b>Welcome to the program</b><small>Session 0 · What’s in the course</small></span>`,
-    `</a>`,
-    `</div>`,
+    videoPlayer(v),
     `</div>`,
     `<ul class="kdp-stats">`,
     `<li><b>3 × 3 h</b><span>Live virtual sessions</span></li>`,
@@ -536,13 +575,19 @@ export function programPage(staff, cohorts) {
     `</main>`,
     `<p class="kds-foot"><a href="${PRODUCT.url}">${PRODUCT.name}</a> · ${PRODUCT.tagline}</p>`,
     `</div>`,
-    // The video loads from YouTube only when someone presses play.
-    `<script>(function(){var a=document.querySelector('.kdp-play');if(!a)return;a.addEventListener('click',function(e){e.preventDefault();var f=document.createElement('iframe');f.src='https://www.youtube-nocookie.com/embed/'+a.dataset.id+'?autoplay=1&rel=0&modestbranding=1';f.title=a.getAttribute('aria-label');f.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';a.replaceWith(f)})})();</script>`,
+    `<script src="../assets/player.js" defer></script>`,
     `<script type="application/ld+json">${JSON.stringify({
       '@context': 'https://schema.org', '@type': 'Course', name: PROGRAM.name,
       description: 'Live training, hands-on labs and a capstone that certify architects to design, load and operate KnowDrive.',
       provider: { '@type': 'Organization', name: ISSUER.name, url: ISSUER.url },
       educationalCredentialAwarded: PROGRAM.credential,
+      video: {
+        '@type': 'VideoObject', name: PROGRAM.video.title,
+        description: 'What the KnowDrive Architect Program covers, how it runs, and what it takes to certify.',
+        thumbnailUrl: `${ORIGIN}/${PROGRAM.slug}/media/${PROGRAM.video.poster}`, contentUrl: `${ORIGIN}/${PROGRAM.slug}/media/${PROGRAM.video.file}`,
+        uploadDate: '2026-11-28', duration: `PT${Math.floor(PROGRAM.video.duration / 60)}M${Math.round(PROGRAM.video.duration % 60)}S`,
+        hasPart: PROGRAM.video.chapters.map((c, i, all) => ({ '@type': 'Clip', name: c.title, startOffset: Math.floor(c.t), endOffset: Math.floor(all[i + 1]?.t ?? PROGRAM.video.duration), url: `${ORIGIN}/${PROGRAM.slug}/#t=${Math.floor(c.t)}` })),
+      },
     }).replace(/</g, '\\u003c')}</script>`,
   ].join('\n')
   const og = existsSync(join(ROOT, 'staff', 'og', 'program.png'))
@@ -570,8 +615,10 @@ export function outputs(staff = loadStaff()) {
     'assets/card.css': src('card.css'),
     'assets/kd-mark-white.svg': src('kd-mark-white.svg'),
     'assets/program.css': src('program.css'),
+    'assets/player.js': src('player.js'),
     [`${PROGRAM.slug}/index.html`]: programPage(staff, loadCohorts()),
   }
+  for (const f of readdirSync(join(ROOT, 'program', 'media'))) out[`${PROGRAM.slug}/media/${f}`] = readFileSync(join(ROOT, 'program', 'media', f))
   const programOg = join(ROOT, 'staff', 'og', 'program.png')
   if (existsSync(programOg)) out[`${PROGRAM.slug}/og.png`] = readFileSync(programOg)
   for (const p of staff) {

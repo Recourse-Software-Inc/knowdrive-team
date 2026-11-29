@@ -192,15 +192,21 @@ test('site: every credential has a verify page, linked from the card and from Li
 
 // Every page ends with the way into the program, and the program page shows
 // upcoming cohorts when there are any and a notify-me state when there are none.
-test('program: every page links to /architect/, which plays the welcome video', () => {
+test('program: every page links to /architect/, which plays the welcome video in our own player', () => {
   const out = outputs(staff)
   for (const [file, html] of Object.entries(out)) {
     if (!file.endsWith('.html') || file.startsWith('architect/')) continue
     assert.ok(String(html).includes('class="kds-become"'), `${file} has the program link`)
   }
   const page = String(out['architect/index.html'])
-  assert.ok(page.includes(`data-id="${PROGRAM.video.id}"`))
-  assert.ok(page.includes(`https://www.youtube.com/watch?v=${PROGRAM.video.id}`))
+  const v = PROGRAM.video
+  assert.ok(page.includes(`<video src="media/${v.file}" poster="media/${v.poster}"`))
+  for (const f of [v.file, v.poster, v.sprite.file]) assert.ok(`architect/media/${f}` in out, f)
+  assert.ok('assets/player.js' in out && page.includes('src="../assets/player.js"'))
+  // One chapter link per chapter, each at its start second, in order.
+  const starts = [...page.matchAll(/data-kdv-seek="([\d.]+)"/g)].map((m) => Number(m[1]))
+  assert.deepEqual(starts, v.chapters.map((c) => c.t))
+  assert.ok(starts.every((t) => t < v.duration))
 })
 
 test('program: cohorts render as upcoming, or as an empty state', () => {
