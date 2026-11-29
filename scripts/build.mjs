@@ -460,8 +460,8 @@ function cohortItem(c) {
 export function programPage(staff, cohorts) {
   const upcoming = cohorts.filter((c) => c.status !== 'completed').sort((a, b) => a.start.localeCompare(b.start))
   const past = cohorts.filter((c) => c.status === 'completed').sort((a, b) => b.start.localeCompare(a.start))
-  // Architects certified by KnowDrive outside the KnowDrive team itself.
-  const certified = staff.filter((p) => p.credentials?.length && p.org !== PRODUCT.name)
+  // Everyone who holds a credential.
+  const certified = staff.filter((p) => p.credentials?.length)
   const v = PROGRAM.video
   const thumb = `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`
   const watch = `https://www.youtube.com/watch?v=${v.id}`
