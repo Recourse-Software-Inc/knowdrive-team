@@ -57,6 +57,16 @@ Optional fields for partners and certified people:
   and the holder's LinkedIn certification point to; the record has an
   "Add to LinkedIn" button with the form filled in.
 
+### Share images for credentials
+
+`python3 scripts/og_cards.py` renders two images per credential into
+`staff/og/`: `<id>.png` (1200×627), which becomes the link preview of the
+verify page when it is pasted into LinkedIn, Slack and the like, and
+`<id>-square.png` (1200×1200), offered on the verify page as "Download share
+image" for posts and the certification's Media. It needs Playwright and Chrome;
+the site build itself still has no dependencies. Re-run it when a credential,
+name or portrait changes, then rebuild.
+
 ## Adding a person
 
 Add `staff/<slug>.json` and `staff/<slug>.jpg`, rebuild, commit and push. The

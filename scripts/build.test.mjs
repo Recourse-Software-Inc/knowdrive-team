@@ -178,6 +178,14 @@ test('site: every credential has a verify page, linked from the card and from Li
       assert.equal(li.searchParams.get('certId'), c.id)
       assert.equal(li.searchParams.get('organizationId'), '113021720')
       assert.ok(vcard(p).replace(/\r\n /g, '').includes(c.id))
+      // The link preview is the rendered share card, at LinkedIn's 1.91:1 size.
+      if (c.ogBytes) {
+        assert.ok(`verify/${c.id.toLowerCase()}/og.png` in out)
+        assert.equal(c.ogBytes.readUInt32BE(16), 1200)
+        assert.equal(c.ogBytes.readUInt32BE(20), 627)
+        assert.ok(page.includes(`<meta property="og:image" content="${verifyUrl(c)}og.png">`))
+        assert.ok(page.includes('<meta name="twitter:card" content="summary_large_image">'))
+      }
     }
   }
 })

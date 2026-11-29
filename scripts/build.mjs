@@ -55,7 +55,10 @@ export function loadStaff(dir = join(ROOT, 'staff')) {
       if (!c.name) fail(`credential ${c.id}: "name" is required`)
       if (!/^\d{4}-\d{2}-\d{2}$/.test(c.issued ?? '')) fail(`credential ${c.id}: "issued" must be YYYY-MM-DD`)
     }
-    return { ...p, portraitBytes: readFileSync(join(dir, p.portrait)) }
+    // Share images rendered by scripts/og_cards.py, when present.
+    const og = (name) => { const f = join(dir, 'og', name); return existsSync(f) ? readFileSync(f) : null }
+    const credentials = (p.credentials ?? []).map((c) => ({ ...c, ogBytes: og(`${c.id.toLowerCase()}.png`), squareBytes: og(`${c.id.toLowerCase()}-square.png`) }))
+    return { ...p, ...(p.credentials ? { credentials } : {}), portraitBytes: readFileSync(join(dir, p.portrait)) }
   })
 }
 
@@ -142,7 +145,7 @@ const LINKEDIN_ICON =
 
 // `up` is the relative path from the page to the site root, so the same files
 // work on the custom domain, on the github.io project URL and from a local folder.
-function page({ title, description, canonical, image, up, body }) {
+function page({ title, description, canonical, image, imageSize, up, body }) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -153,13 +156,16 @@ function page({ title, description, canonical, image, up, body }) {
 <link rel="canonical" href="${esc(canonical)}">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#fbfaff">
-<meta property="og:type" content="profile">
+<meta property="og:type" content="${imageSize ? 'website' : 'profile'}">
 <meta property="og:site_name" content="${esc(PRODUCT.name)}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${esc(canonical)}">
-<meta property="og:image" content="${esc(image)}">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="${esc(image)}">${imageSize ? `
+<meta property="og:image:width" content="${imageSize[0]}">
+<meta property="og:image:height" content="${imageSize[1]}">
+<meta property="og:image:alt" content="${esc(title)}">` : ''}
+<meta name="twitter:card" content="${imageSize ? 'summary_large_image' : 'summary'}">
 <link rel="icon" type="image/svg+xml" href="${up}favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -233,6 +239,7 @@ export function verifyPage(p, c) {
     `<div class="kds-actions">`,
     `<a class="kds-btn kds-btn-primary" href="${card}">${icon('save')}${esc(p.givenName)}'s contact card</a>`,
     `<a class="kds-btn" href="${esc(linkedinAdd(c))}" target="_blank" rel="noopener">${LINKEDIN_ICON}Add to LinkedIn</a>`,
+    ...(c.squareBytes ? [`<a class="kds-btn" href="share.png" download="${esc(`${c.name} - ${p.name}.png`.replace(/[^\w .-]/g, ''))}">${icon('save')}Download share image</a>`] : []),
     `</div>`,
     `<p class="kds-alt">This page is the issuer's record of the credential. Questions: <a href="mailto:joel@recoursellm.com">joel@recoursellm.com</a>.</p>`,
     `</div>`,
@@ -245,7 +252,8 @@ export function verifyPage(p, c) {
     title: `${c.name}: ${p.name}`,
     description: `${p.name} (${p.org}) holds the ${c.name} credential, ID ${c.id}, issued by ${ISSUER.name} on ${longDate(c.issued)}.`,
     canonical: verifyUrl(c),
-    image: `${urls(p).card}/portrait.jpg`,
+    image: c.ogBytes ? `${verifyUrl(c)}og.png` : `${urls(p).card}/portrait.jpg`,
+    imageSize: c.ogBytes ? [1200, 627] : undefined,
     up: '../../',
     body,
   })
@@ -402,7 +410,12 @@ export function outputs(staff = loadStaff()) {
     // Print-ready copies of the code on the card (business cards, slides).
     out[`${p.slug}/meet-qr.svg`] = qrSvg(qr, { quiet: QR_QUIET, title: `Book a meeting with ${p.name}` }) + '\n'
     out[`${p.slug}/meet-qr.png`] = qrPng(qr, { scale: 24, quiet: QR_QUIET })
-    for (const c of p.credentials ?? []) out[`verify/${c.id.toLowerCase()}/index.html`] = verifyPage(p, c)
+    for (const c of p.credentials ?? []) {
+      const dir = `verify/${c.id.toLowerCase()}`
+      out[`${dir}/index.html`] = verifyPage(p, c)
+      if (c.ogBytes) out[`${dir}/og.png`] = c.ogBytes
+      if (c.squareBytes) out[`${dir}/share.png`] = c.squareBytes
+    }
   }
   return out
 }
