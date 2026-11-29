@@ -13,5 +13,13 @@
   "portrait": "rayauge.jpg",
   "booking": {
     "url": ""
-  }
+  },
+  "credentials": [
+    {
+      "name": "Certified KnowDrive Architect",
+      "id": "KDA-2026-1128-03",
+      "issued": "2026-11-28",
+      "program": "KnowDrive Architect Program, founding team"
+    }
+  ]
 }

@@ -16,5 +16,13 @@
     "calendar": "joel@recoursellm.com",
     "frameHeight": 820,
     "frameHeightNarrow": 1320
-  }
+  },
+  "credentials": [
+    {
+      "name": "Certified KnowDrive Architect",
+      "id": "KDA-2026-1128-01",
+      "issued": "2026-11-28",
+      "program": "KnowDrive Architect Program, founding team"
+    }
+  ]
 }
