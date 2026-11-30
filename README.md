@@ -123,6 +123,20 @@ listed under "Past cohorts". `registerUrl` is optional: without it, "Reserve a
 seat" opens an email to Joel. `seats`, `seatsLeft`, `sessions`, `timezone` and
 `note` are optional too.
 
+### Cohort sign-ups
+
+The page collects emails from people who want to hear when the next cohort
+opens: a short form in the hero while no cohort is `open` or `waitlist` (once
+one is, the hero offers "Reserve a seat" instead), and a full form (name, email,
+company) near the bottom, always. The cohorts section's "Notify me" jumps to it.
+
+`src/interest.js` posts them to the inbound Worker (`PROGRAM.interestApi`,
+`POST /api/interest` in Recourse-Software-Inc/kd-inbound), which stores them,
+sends one confirmation email and tells Joel. The list and a CSV are on the
+inbound `/admin/` page. If the Worker can't be reached, the form offers an email
+to Joel instead, so no one is turned away. A browser that has signed up sees
+"You're already on the list" rather than the form.
+
 ## Adding a person
 
 Add `staff/<slug>.json` and `staff/<slug>.jpg`, rebuild, commit and push. The

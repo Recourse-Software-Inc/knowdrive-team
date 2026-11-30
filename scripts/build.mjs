@@ -416,6 +416,9 @@ export const PROGRAM = {
     ],
   },
   contact: 'joel@recoursellm.com',
+  // Sign-ups for the next cohort go to the inbound Worker (Recourse-Software-Inc/kd-inbound,
+  // POST /api/interest). If it can't be reached, the form offers an email to Joel instead.
+  interestApi: 'https://kd-inbound.joelauge.workers.dev/api/interest',
 }
 const COHORT_STATUS = { open: 'Enrolling', waitlist: 'Waitlist', full: 'Full', completed: 'Completed' }
 
@@ -504,8 +507,31 @@ function videoPlayer(v) {
   ].join('\n')
 }
 
+// "Tell me when the next cohort opens." The hero carries the short form (email
+// only) while no cohort is enrolling; the bottom of the page always carries
+// the full one. src/interest.js posts it.
+function interestForm(placement, full) {
+  const id = (f) => `kdi-${placement}-${f}`
+  const fields = full
+    ? [
+        `<div class="kdi-field"><label for="${id('name')}">Name</label><input id="${id('name')}" name="name" autocomplete="name" maxlength="120"></div>`,
+        `<div class="kdi-field"><label for="${id('email')}">Work email</label><input id="${id('email')}" name="email" type="email" autocomplete="email" required maxlength="200"></div>`,
+        `<div class="kdi-field"><label for="${id('company')}">Company <span>optional</span></label><input id="${id('company')}" name="company" autocomplete="organization" maxlength="160"></div>`,
+      ]
+    : [`<label class="kdi-sr" for="${id('email')}">Work email</label><input id="${id('email')}" name="email" type="email" autocomplete="email" required maxlength="200" placeholder="you@company.com">`]
+  return [
+    `<form class="kdi kdi-${full ? 'full' : 'inline'}" data-kdi="${esc(placement)}" action="${esc(enquire(`Notify me: next ${PROGRAM.name} cohort`))}" method="get" novalidate>`,
+    `<div class="kdi-row">${fields.join('')}<button class="kdp-btn kdp-btn-primary" type="submit">${icon('mail')}<span>Notify me</span></button></div>`,
+    `<input class="kdi-hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">`,
+    `<p class="kdi-note">You’ll get one confirmation now and an email when the next cohort’s dates are set. Unsubscribe anytime.</p>`,
+    `<p class="kdi-msg" role="status" aria-live="polite"></p>`,
+    `</form>`,
+  ].join('')
+}
+
 export function programPage(staff, cohorts) {
   const upcoming = cohorts.filter((c) => c.status !== 'completed').sort((a, b) => a.start.localeCompare(b.start))
+  const enrolling = upcoming.filter((c) => c.status === 'open' || c.status === 'waitlist')
   const past = cohorts.filter((c) => c.status === 'completed').sort((a, b) => b.start.localeCompare(a.start))
   // Everyone who holds a credential.
   const certified = staff.filter((p) => p.credentials?.length)
@@ -520,7 +546,9 @@ export function programPage(staff, cohorts) {
     `<p class="kdp-pill">${icon('seal', 18)}Certification program</p>`,
     `<h1>Become a Certified <em>KnowDrive</em> Architect</h1>`,
     `<p class="kdp-lede">Three live sessions, hands-on labs in your own sandbox, and a capstone on your own content. You finish able to design, load and operate KnowDrive for clients, with a credential anyone can verify.</p>`,
-    `<div class="kdp-ctas"><a class="kdp-btn kdp-btn-primary" href="#cohorts">See cohorts</a><a class="kdp-btn kdp-btn-ghost" href="#pricing">Pricing</a></div>`,
+    enrolling.length
+      ? `<div class="kdp-ctas"><a class="kdp-btn kdp-btn-primary" href="#cohorts">Reserve a seat</a><a class="kdp-btn kdp-btn-ghost" href="#pricing">Pricing</a></div>`
+      : `<div class="kdp-hero-form"><p class="kdi-lead"><b>The next cohort isn’t scheduled yet.</b> Leave your email and you’ll hear first.</p>${interestForm('hero', false)}<p class="kdp-hero-links"><a href="#pricing">See pricing</a><a href="#cohorts">Private cohort for your team</a></p></div>`,
     `</div>`,
     videoPlayer(v),
     `</div>`,
@@ -559,7 +587,7 @@ export function programPage(staff, cohorts) {
     `<h2>Upcoming cohorts</h2>`,
     upcoming.length
       ? `<ul class="kdp-cohorts">${upcoming.map(cohortItem).join('')}</ul>`
-      : `<div class="kdp-empty"><span class="kdp-empty-ico">${icon('calendar', 26)}</span><div><h3>The next public cohort isn’t scheduled yet</h3><p>Tell us you’re interested and you’ll hear first when dates are set. Teams can start sooner with a private cohort.</p></div><div class="kdp-empty-ctas"><a class="kdp-btn kdp-btn-primary" href="${esc(enquire(`Notify me: next ${PROGRAM.name} cohort`))}">Notify me</a><a class="kdp-btn kdp-btn-ghost" href="${esc(enquire(`Private cohort: ${PROGRAM.name}`))}">Private cohort</a></div></div>`,
+      : `<div class="kdp-empty"><span class="kdp-empty-ico">${icon('calendar', 26)}</span><div><h3>The next public cohort isn’t scheduled yet</h3><p>Tell us you’re interested and you’ll hear first when dates are set. Teams can start sooner with a private cohort.</p></div><div class="kdp-empty-ctas"><a class="kdp-btn kdp-btn-primary" href="#notify">Notify me</a><a class="kdp-btn kdp-btn-ghost" href="${esc(enquire(`Private cohort: ${PROGRAM.name}`))}">Private cohort</a></div></div>`,
     past.length ? `<h3 class="kdp-past-h">Past cohorts</h3><ul class="kdp-cohorts kdp-past">${past.map(cohortItem).join('')}</ul>` : '',
     `</section>`,
 
@@ -567,6 +595,7 @@ export function programPage(staff, cohorts) {
       ? `<section class="kdp-sec"><h2>Certified architects</h2><p class="kdp-sub">Every credential has a public record that employers and clients can check.</p><ul class="kdp-people">${certified.map((p) => `<li><a href="../${esc(p.slug)}/"><img src="../${esc(p.slug)}/portrait.jpg" alt="" width="64" height="64"><span><b>${esc(p.name)}</b><small>${esc(p.org)}</small></span></a></li>`).join('')}</ul></section>`
       : '',
 
+    `<section class="kdp-sec" id="notify"><div class="kdp-notify"><div class="kdp-notify-copy"><span class="kdp-notify-ico">${icon('seal', 26)}</span><h2>Be first into the next cohort</h2><p>Cohorts are small and seats go to the people on this list first. Leave your email and you’ll hear before the dates are posted.</p></div>${interestForm('close', true)}</div></section>`,
     `<section class="kdp-sec kdp-close">`,
     `<h2>Questions before you enrol?</h2>`,
     `<p class="kdp-sub">Talk to Joel Augé, who runs the program, about fit, prerequisites or a date for your team.</p>`,
@@ -576,6 +605,7 @@ export function programPage(staff, cohorts) {
     `<p class="kds-foot"><a href="${PRODUCT.url}">${PRODUCT.name}</a> · ${PRODUCT.tagline}</p>`,
     `</div>`,
     `<script src="../assets/player.js" defer></script>`,
+    `<script src="../assets/interest.js" data-api="${esc(PROGRAM.interestApi)}" data-contact="${esc(PROGRAM.contact)}" defer></script>`,
     `<script type="application/ld+json">${JSON.stringify({
       '@context': 'https://schema.org', '@type': 'Course', name: PROGRAM.name,
       description: 'Live training, hands-on labs and a capstone that certify architects to design, load and operate KnowDrive.',
@@ -616,6 +646,7 @@ export function outputs(staff = loadStaff()) {
     'assets/kd-mark-white.svg': src('kd-mark-white.svg'),
     'assets/program.css': src('program.css'),
     'assets/player.js': src('player.js'),
+    'assets/interest.js': src('interest.js'),
     [`${PROGRAM.slug}/index.html`]: programPage(staff, loadCohorts()),
   }
   for (const f of readdirSync(join(ROOT, 'program', 'media'))) out[`${PROGRAM.slug}/media/${f}`] = readFileSync(join(ROOT, 'program', 'media', f))

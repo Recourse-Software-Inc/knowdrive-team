@@ -218,3 +218,15 @@ test('program: cohorts render as upcoming, or as an empty state', () => {
   assert.ok(html.includes('<h3>Cohort 2</h3>') && html.includes('5 of 8 seats left') && html.includes('Reserve a seat'))
   assert.ok(html.indexOf('Cohort 2') < html.indexOf('Past cohorts'))
 })
+
+// The page always ends with the full sign-up form. The hero carries the short
+// one only while no cohort is enrolling; then it offers "Reserve a seat".
+test('program: cohort sign-up in the hero when nothing is enrolling, and always near the bottom', () => {
+  const none = programPage(staff, [])
+  assert.ok(none.includes('data-kdi="hero"') && none.includes('data-kdi="close"') && none.includes('id="notify"'))
+  assert.ok(none.includes(`data-api="${PROGRAM.interestApi}"`))
+  assert.ok(none.includes('class="kdi-hp" name="website"'), 'honeypot field')
+  assert.ok(none.includes('href="#notify">Notify me</a>'))
+  const open = programPage(staff, [{ name: 'Cohort 2', status: 'open', start: '2027-02-01', end: '2027-02-19' }])
+  assert.ok(!open.includes('data-kdi="hero"') && open.includes('data-kdi="close"') && open.includes('>Reserve a seat</a>'))
+})

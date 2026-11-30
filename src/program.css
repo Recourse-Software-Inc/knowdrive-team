@@ -183,6 +183,54 @@
 .kdp-close { padding-bottom: 8px; }
 .kdp > .kds-foot { padding: 28px 18px 36px; margin: 0; }
 
+/* Cohort sign-up (src/interest.js): a short form in the hero while no cohort
+   is enrolling, and the full one in the dark band near the bottom. */
+.kdp-hero-form { margin-top: 26px; max-width: 520px; }
+.kdi-lead { margin: 0 0 10px; font-size: 15.5px; line-height: 1.5; color: #c9c7de; }
+.kdi-lead b { color: #fff; font-weight: 800; }
+.kdi { margin: 0; }
+.kdi-row { display: flex; gap: 8px; align-items: flex-end; }
+.kdi input:not(.kdi-hp) { width: 100%; min-width: 0; height: 50px; padding: 0 16px; border-radius: 14px; font: 500 16px/1 var(--k-font); outline: none; transition: border-color .15s, box-shadow .15s; }
+.kdi-inline input { flex: 1; border: 1.5px solid rgba(185, 175, 250, .35); background: rgba(255, 255, 255, .06); color: #fff; }
+.kdi-inline input::placeholder { color: #8f8aab; }
+.kdi input:focus { border-color: #b9afFa; box-shadow: 0 0 0 4px rgba(108, 92, 231, .3); }
+.kdi input[aria-invalid] { border-color: #ff8a8a; }
+.kdi .kdp-btn { flex: none; }
+.kdi .kdp-btn svg { width: 18px; height: 18px; }
+.kdi.is-busy .kdp-btn { opacity: .7; cursor: progress; }
+.kdi-hp, .kdi-sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.kdi-note { margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: #9a95b5; }
+.kdi-msg { margin: 0; font-size: 14.5px; font-weight: 700; line-height: 1.45; }
+.kdi-msg:empty { display: none; }
+.kdi-msg.is-ok { display: flex; gap: 10px; align-items: flex-start; padding: 14px 16px; border-radius: 14px; background: rgba(124, 231, 196, .12); border: 1px solid rgba(124, 231, 196, .35); color: #7ce7c4; }
+.kdi-msg.is-ok::before { content: ""; flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; background: #7ce7c4 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2315151f' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12 4 4 8-8'/%3E%3C/svg%3E") center / 13px no-repeat; }
+.kdi-msg.is-err { margin-top: 10px; color: #ffb4b4; }
+.kdi-msg.is-err a { color: #fff; text-decoration: underline; }
+.kdi.is-done .kdi-row, .kdi.is-done .kdi-note { display: none; }
+.kdp-hero-links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0 0; font-size: 14.5px; font-weight: 700; }
+.kdp-hero-links a { color: #b9afFa; min-height: 32px; display: inline-flex; align-items: center; }
+.kdp-hero-links a:hover { color: #fff; }
+
+.kdp-notify { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 28px 44px; align-items: center; padding: clamp(26px, 4vw, 44px); border-radius: 26px; color: #ecebf7;
+  background: radial-gradient(520px 320px at 100% 0%, rgba(108, 92, 231, .5), transparent 70%), radial-gradient(420px 260px at 0% 100%, rgba(124, 231, 196, .12), transparent 70%), #15151f; }
+.kdp-notify h2 { color: #fff; margin-top: 14px; }
+.kdp-notify-copy p { margin: 10px 0 0; font-size: 16px; line-height: 1.6; color: #c9c7de; max-width: 46ch; }
+.kdp-notify-ico { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 15px; background: rgba(124, 231, 196, .14); color: #7ce7c4; }
+.kdi-full .kdi-row { flex-wrap: wrap; }
+.kdi-field { flex: 1 1 100%; display: flex; flex-direction: column; gap: 6px; }
+.kdi-field:nth-child(1), .kdi-field:nth-child(2) { flex: 1 1 calc(50% - 4px); }
+.kdi-full .kdp-btn { flex: 1 1 100%; }
+.kdi-field label { font-size: 13.5px; font-weight: 700; color: #c9c7de; }
+.kdi-field label span { font-weight: 500; color: #8f8aab; }
+.kdi-full input { border: 1.5px solid rgba(185, 175, 250, .3); background: rgba(255, 255, 255, .07); color: #fff; }
+
+@media (max-width: 900px) { .kdp-notify { grid-template-columns: 1fr; } }
+@media (max-width: 600px) {
+  .kdi-inline .kdi-row { flex-direction: column; align-items: stretch; }
+  .kdi-inline input { flex: none; }
+  .kdi-field:nth-child(1), .kdi-field:nth-child(2) { flex-basis: 100%; }
+}
+
 @media (max-width: 900px) {
   .kdp-hero-in { grid-template-columns: 1fr; }
   .kdp-outcomes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
